@@ -1,0 +1,19 @@
+:root{--g:#14532d;--gold:#c9a227;--bg:#f3f4f2;--card:#fff;--tx:#1c241f;--line:#d5d9d4}
+.dark{--bg:#111713;--card:#1b241e;--tx:#e8ede9;--line:#354239}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+h1,h2,h3{font-family:Georgia,serif;margin:.4em 0}
+#shell{display:flex;min-height:100vh}aside{width:200px;background:var(--g);color:#fff;padding:14px;display:flex;flex-direction:column;gap:8px}
+main{flex:1;padding:20px;min-width:0;overflow-x:auto}nav{display:flex;flex-direction:column;gap:4px}
+button{background:var(--g);color:#fff;border:1px solid var(--gold);border-radius:6px;padding:8px 12px;cursor:pointer;font:inherit;margin:2px}
+button.alt{background:transparent;color:inherit}nav button{text-align:left;border-color:transparent}nav .on{background:var(--gold);color:#1c241f}
+input,select{display:block;width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--tx);font:inherit}
+form,.box{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:8px;padding:14px;margin-bottom:14px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end}
+#login{display:flex;flex-direction:column;align-items:stretch;max-width:340px;margin:10vh auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-bottom:14px}
+.room{color:#fff;border-radius:8px;padding:10px;text-align:center}.available{background:#237a45}.booked{background:#6d4c9a}.occupied{background:#b93636}.cleaning{background:#f0ad00;color:#111}.out_of_order{background:#69727a}
+table{width:100%;border-collapse:collapse;background:var(--card)}td,th{border-bottom:1px solid var(--line);padding:7px;text-align:left}
+#msg,#net{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;background:#222;color:#fff;padding:10px 16px;border-radius:6px;z-index:9}#net{top:8px;bottom:auto}
+@media(max-width:700px){#shell{flex-direction:column}aside{width:auto}nav{flex-direction:row;flex-wrap:wrap}main{padding:12px}}
+@media print{aside,form,button,#msg,.noprint{display:none!important}body,.box,table{background:#fff;color:#000;border-color:#000}}

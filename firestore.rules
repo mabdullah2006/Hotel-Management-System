@@ -1,0 +1,79 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{db}/documents {
+  function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+  function role(r) { return request.auth != null && me().active == true && me().role in r; }
+  function desk() { return role(['owner','receptionist']); }
+  function staff() { return role(['owner','receptionist','kitchen','housekeeping']); }
+  function str(v,n) { return v is string && v.size() > 0 && v.size() <= n; }
+  function day(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+  function money(v) { return v is int && v >= 0 && v <= 10000000; }
+  function now() { return request.resource.data; }
+  function only(k) { return now().keys().hasOnly(k) && now().keys().hasAll(k); }
+  function changed(k) { return now().diff(resource.data).affectedKeys().hasOnly(k); }
+  function booking(b) { return getAfter(/databases/$(db)/documents/bookings/$(b)).data; }
+  function roomRate() { return get(/databases/$(db)/documents/rooms/$(now().room)).data.rate; }
+
+  match /users/{u} {
+    allow get: if request.auth != null && request.auth.uid == u;
+    allow read: if role(['owner']);
+    allow create, update: if role(['owner']) && u != request.auth.uid && only(['name','role','active'])
+      && str(now().name,80) && now().role in ['owner','receptionist','kitchen','housekeeping'] && now().active is bool;
+  }
+  match /rooms/{r} {
+    function okRoom() { return only(['rate','status','bookingId']) && money(now().rate) && now().bookingId is string
+      && now().status in ['available','occupied','cleaning','out_of_order']; }
+    allow read: if staff();
+    allow create: if role(['owner']) && okRoom();
+    allow update: if okRoom() && (role(['owner'])
+      || (role(['receptionist']) && changed(['status','bookingId']))
+      || (role(['housekeeping']) && changed(['status']) && resource.data.status != 'occupied' && now().status != 'occupied'));
+  }
+  match /bookings/{b} {
+    function okBooking() { return only(['room','guest','phone','persons','inDate','outDate','rate','status','total'])
+      && str(now().guest,80) && str(now().phone,80) && now().persons is int && now().persons > 0 && now().persons <= 20
+      && day(now().inDate) && day(now().outDate) && now().outDate > now().inDate && money(now().rate) && money(now().total)
+      && now().status in ['booked','in','out','cancelled']
+      && (now().status != 'booked' || getAfter(/databases/$(db)/documents/nights/$(now().room + '_' + now().inDate)).data.bookingId == b); }
+    allow read: if desk();
+    allow create: if desk() && okBooking() && now().status == 'booked' && (role(['owner']) || now().rate == roomRate());
+    allow update: if okBooking() && (role(['owner'])
+      || (role(['receptionist']) && resource.data.status == 'booked' && now().status in ['booked','in','cancelled']
+          && (now().rate == resource.data.rate || now().rate == roomRate()))
+      || (role(['receptionist']) && resource.data.status == 'in' && now().status == 'out' && changed(['status','total'])));
+
+    match /orders/{o} {
+      allow read: if desk();
+      allow create: if role(['owner','receptionist','kitchen']) && booking(b).status == 'in'
+        && only(['item','qty','price','by','at']) && str(now().item,80) && now().qty is int && now().qty > 0 && now().qty <= 100
+        && money(now().price) && now().by == request.auth.uid && day(now().at);
+      allow update, delete: if role(['owner']);
+    }
+    match /payments/{p} {
+      allow read: if desk();
+      allow create: if desk() && booking(b).status in ['booked','in'] && only(['amount','method','date','by'])
+        && money(now().amount) && now().amount > 0 && now().method in ['cash','card','bank']
+        && day(now().date) && now().by == request.auth.uid;
+      allow update, delete: if role(['owner']);
+    }
+  }
+  match /{path=**}/payments/{p} { allow read: if role(['owner']); }
+  match /nights/{n} {
+    allow read: if staff();
+    allow create: if desk() && only(['room','date','bookingId']) && n == now().room + '_' + now().date
+      && booking(now().bookingId).room == now().room
+      && now().date >= booking(now().bookingId).inDate && now().date < booking(now().bookingId).outDate;
+    allow delete: if desk();
+  }
+  match /expenses/{e} {
+    allow read, delete: if role(['owner']);
+    allow create: if role(['owner']) && only(['date','category','amount','note']) && day(now().date)
+      && str(now().category,20) && money(now().amount) && str(now().note,80);
+  }
+  match /logs/{l} {
+    allow read: if role(['owner']);
+    allow create: if staff() && only(['action','by','at']) && str(now().action,200)
+      && now().by == request.auth.uid && now().at == request.time;
+  }
+ }
+}
